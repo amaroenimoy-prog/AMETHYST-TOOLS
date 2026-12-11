@@ -4,14 +4,16 @@ name: Build AMETHYST
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches:
+      - main
+      - master
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Java 21
@@ -23,42 +25,68 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Extract project ZIP
+      - name: Check project ZIP
         run: |
-          mkdir -p /tmp/amethyst
-          unzip -q AMETHYST-TOOLS-Fabric-1.21.11-SOURCE-RECOVERED.zip -d /tmp/amethyst
+          ZIP="AMETHYST-TOOLS-Fabric-1.21.11-STANDALONE-FIX.zip"
 
-          PROJECT_DIR=$(find /tmp/amethyst -type f -name build.gradle -printf '%h\n' | head -1)
+          echo "Repository files:"
+          ls -lah
 
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: build.gradle not found"
+          if [ ! -f "$ZIP" ]; then
+            echo "ERROR: Project ZIP not found!"
+            find . -maxdepth 3 -iname "*.zip"
             exit 1
           fi
 
+      - name: Extract project ZIP
+        run: |
+          mkdir -p /tmp/amethyst
+
+          unzip -q \
+            AMETHYST-TOOLS-Fabric-1.21.11-STANDALONE-FIX.zip \
+            -d /tmp/amethyst
+
+          echo "Extracted files:"
+          find /tmp/amethyst -maxdepth 3 -type f | head -100
+
+      - name: Locate project
+        run: |
+          PROJECT_DIR=$(find /tmp/amethyst \
+            -type f \
+            -name build.gradle \
+            -printf '%h\n' | head -1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: build.gradle not found!"
+            exit 1
+          fi
+
+          echo "Found project: $PROJECT_DIR"
+
           cp -a "$PROJECT_DIR/." .
 
-      - name: Fix Fabric Loom plugin
+          test -f build.gradle
+          test -f gradle.properties
+
+      - name: Check Java source
         run: |
-          sed -i 's/net.fabricmc.fabric-loom"/net.fabricmc.fabric-loom-remap"/g' build.gradle
+          echo "Checking AMETHYST source files:"
+          find src/main -type f | sort
 
-      - name: Configure mappings
+      - name: Build AMETHYST Fabric Mod
         run: |
-          sed -i '/mappings .*net.fabricmc:yarn/c\    mappings loom.officialMojangMappings()' build.gradle
+          gradle build --no-daemon
 
-      - name: Fix Identifier API
+      - name: Check generated JAR
+        if: success()
         run: |
-          find src -type f -name "*.java" -exec sed -i \
-            's/Identifier\.of("amethyst_tools", "amethyst")/Identifier.tryParse("amethyst_tools:amethyst")/g' {} +
+          echo "Generated JAR files:"
+          find build/libs -maxdepth 1 -type f -name "*.jar"
 
-          grep -R -n 'Identifier.of' src || true
-
-      - name: Build Fabric Mod
-        run: gradle build --no-daemon
-
-      - name: Upload JAR
+      - name: Upload AMETHYST Mod
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: AMETHYST-Fabric-1.21.11
+          name: AMETHYST-Fabric-1.21.11-STANDALONE
           path: build/libs/*.jar
           if-no-files-found: error
