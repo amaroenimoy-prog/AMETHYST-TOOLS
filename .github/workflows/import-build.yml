@@ -1,1 +1,37 @@
 
+name: Import and Build AMETHYST
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Extract project ZIP
+        run: |
+          mkdir /tmp/amethyst
+          unzip -q AMETHYST-TOOLS-Fabric-1.21.11-Project.zip -d /tmp/amethyst
+          cp -R /tmp/amethyst/AMETHYST-TOOLS/. .
+
+      - name: Build Fabric Mod
+        run: gradle build --no-daemon
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMETHYST-Fabric-1.21.11
+          path: build/libs/*.jar
+
