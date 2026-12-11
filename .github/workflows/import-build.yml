@@ -4,16 +4,14 @@ name: Build AMETHYST
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java 21
@@ -25,77 +23,39 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Check uploaded ZIP
-        run: |
-          echo "Repository files:"
-          ls -lah
-          ZIP="AMETHYST-TOOLS-Fabric-1.21.11-SOURCE-RECOVERED.zip"
-
-          if [ ! -f "$ZIP" ]; then
-            echo "ERROR: ZIP file not found: $ZIP"
-            echo "Available ZIP files:"
-            find . -maxdepth 2 -iname "*.zip"
-            exit 1
-          fi
-
       - name: Extract project ZIP
         run: |
           mkdir -p /tmp/amethyst
+          unzip -q AMETHYST-TOOLS-Fabric-1.21.11-SOURCE-RECOVERED.zip -d /tmp/amethyst
 
-          unzip -q \
-            AMETHYST-TOOLS-Fabric-1.21.11-SOURCE-RECOVERED.zip \
-            -d /tmp/amethyst
-
-          echo "Extracted project structure:"
-          find /tmp/amethyst -maxdepth 4 -type f | head -100
-
-      - name: Locate Fabric project
-        run: |
-          PROJECT_DIR=$(find /tmp/amethyst -type f -name build.gradle \
-            -not -path "*/.gradle/*" \
-            -printf '%h\n' | head -1)
+          PROJECT_DIR=$(find /tmp/amethyst -type f -name build.gradle -printf '%h\n' | head -1)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: No build.gradle found in extracted ZIP."
+            echo "ERROR: build.gradle not found"
             exit 1
           fi
-
-          echo "Project directory: $PROJECT_DIR"
 
           cp -a "$PROJECT_DIR/." .
 
-          echo "Root project files:"
-          ls -lah
-
-      - name: Check Gradle project
-        run: |
-          if [ ! -f build.gradle ]; then
-            echo "ERROR: build.gradle missing."
-            exit 1
-          fi
-
       - name: Fix Fabric Loom plugin
         run: |
-          sed -i \
-            's/net.fabricmc.fabric-loom"/net.fabricmc.fabric-loom-remap"/g' \
-            build.gradle
+          sed -i 's/net.fabricmc.fabric-loom"/net.fabricmc.fabric-loom-remap"/g' build.gradle
 
       - name: Configure mappings
         run: |
-          sed -i \
-            '/mappings .*net.fabricmc:yarn/c\    mappings loom.officialMojangMappings()' \
-            build.gradle
+          sed -i '/mappings .*net.fabricmc:yarn/c\    mappings loom.officialMojangMappings()' build.gradle
+
+      - name: Fix Identifier API
+        run: |
+          find src -type f -name "*.java" -exec sed -i \
+            's/Identifier\.of("amethyst_tools", "amethyst")/Identifier.tryParse("amethyst_tools:amethyst")/g' {} +
+
+          grep -R -n 'Identifier.of' src || true
 
       - name: Build Fabric Mod
-        run: |
-          gradle build --no-daemon
+        run: gradle build --no-daemon
 
-      - name: List generated JARs
-        if: success()
-        run: |
-          find build/libs -maxdepth 1 -type f -name "*.jar" -print
-
-      - name: Upload Fabric Mod
+      - name: Upload JAR
         if: success()
         uses: actions/upload-artifact@v4
         with:
