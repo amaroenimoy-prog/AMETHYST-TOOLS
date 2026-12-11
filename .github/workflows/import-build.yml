@@ -23,10 +23,15 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Check ZIP file
+        run: |
+          ls -la
+          test -f AMETHYST-TOOLS-Fabric-1.21.11-SOURCE-RECOVERED.zip
+
       - name: Extract project ZIP
         run: |
           mkdir -p /tmp/amethyst
-          unzip -q AMETHYST-TOOLS-Fabric-1.21.11-FIXED.zip -d /tmp/amethyst
+          unzip -q AMETHYST-TOOLS-Fabric-1.21.11-SOURCE-RECOVERED.zip -d /tmp/amethyst
           cp -R /tmp/amethyst/AMETHYST-TOOLS/. .
 
       - name: Fix Fabric Loom plugin
