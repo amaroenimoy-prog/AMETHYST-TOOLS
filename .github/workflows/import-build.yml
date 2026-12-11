@@ -1,5 +1,5 @@
 
-name: Import and Build AMETHYST
+name: Build AMETHYST
 
 on:
   workflow_dispatch:
@@ -20,10 +20,13 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Extract project ZIP
         run: |
-          mkdir /tmp/amethyst
-          unzip -q AMETHYST-TOOLS-Fabric-1.21.11-Project.zip -d /tmp/amethyst
+          mkdir -p /tmp/amethyst
+          unzip -q AMETHYST-TOOLS-Fabric-1.21.11-FIXED.zip -d /tmp/amethyst
           cp -R /tmp/amethyst/AMETHYST-TOOLS/. .
 
       - name: Build Fabric Mod
@@ -34,4 +37,3 @@ jobs:
         with:
           name: AMETHYST-Fabric-1.21.11
           path: build/libs/*.jar
-
