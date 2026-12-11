@@ -29,10 +29,13 @@ jobs:
           unzip -q AMETHYST-TOOLS-Fabric-1.21.11-FIXED.zip -d /tmp/amethyst
           cp -R /tmp/amethyst/AMETHYST-TOOLS/. .
 
-      - name: Fix Minecraft mappings
+      - name: Fix Fabric Loom plugin
+        run: |
+          sed -i "s/net.fabricmc.fabric-loom/net.fabricmc.fabric-loom-remap/" build.gradle
+
+      - name: Configure mappings
         run: |
           sed -i '/mappings .*net.fabricmc:yarn/c\    mappings loom.officialMojangMappings()' build.gradle
-          grep -n mappings build.gradle
 
       - name: Build Fabric Mod
         run: gradle build --no-daemon
