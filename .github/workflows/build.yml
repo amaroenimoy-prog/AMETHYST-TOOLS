@@ -1,0 +1,43 @@
+name: Build Astral Kassa V2
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Works whether you uploaded the extracted project OR just the .zip file
+      - name: Locate project (unzip if needed)
+        run: |
+          if [ -f build.gradle ]; then
+            echo "PROJ=." >> "$GITHUB_ENV"
+          else
+            z=$(ls -1 *.zip 2>/dev/null | head -n1)
+            if [ -z "$z" ]; then echo "No project and no zip found"; exit 1; fi
+            mkdir -p _src && unzip -q -o "$z" -d _src
+            d=$(dirname "$(find _src -name build.gradle | head -n1)")
+            echo "PROJ=$d" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
+
+      - name: Build mod jar
+        working-directory: ${{ env.PROJ }}
+        run: gradle build --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AstralKassaV2-1.21.11-jar
+          path: ${{ env.PROJ }}/build/libs/astral-kassa-v2-*.jar
+
